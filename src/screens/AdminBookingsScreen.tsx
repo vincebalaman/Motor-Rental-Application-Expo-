@@ -1,3 +1,4 @@
+import InPersonPaymentAction from '@/components/in-person-payment-action';
 import BookingPayment from '@/components/booking-payment';
 import { useBookingClock } from '@/hooks/use-booking-clock';
 import BookingCharges from '@/components/booking-charges';
@@ -148,6 +149,7 @@ function AdminBookings({ initialView, operationsDate, targetBookingId }: { initi
             <Text style={styles.caption}>{(Date.parse(item.return_date) - Date.parse(item.pickup_date)) / 86400000} days × {dailyPrice(item.daily_rate_centavos / 100)} / day</Text>
             <BookingCharges booking={item} now={clock} minimal />
           </View>
+          <InPersonPaymentAction booking={item} disabled={busy} />
           <Pressable accessibilityRole="button" accessibilityLabel={`Booking reference and records for ${item.motor_name}`} accessibilityState={{ expanded: recordId === item.id }} onPress={() => setRecordId(current => current === item.id ? null : item.id)} style={styles.recordButton}><Text style={styles.link}>Booking reference & records</Text><Text accessible={false} style={styles.link}>{recordId === item.id ? '−' : '+'}</Text></Pressable>
           {recordId === item.id && <View style={styles.recordPanel}><BookingPayment booking={item} admin /><Text style={styles.label}>Booking reference</Text><Text selectable style={styles.reference}>{item.id}</Text><Text style={styles.label}>Client ID</Text><Text selectable style={styles.reference}>{item.client_id}</Text><Text style={styles.caption}>Requested {new Date(item.created_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} PHT</Text></View>}
           {item.status === 'no_show' && <View style={styles.confirmation}><Text style={styles.heading}>No-show record</Text><Text style={styles.copy}>{item.no_show_reason}</Text>{!!item.no_show_at && <Text style={styles.copy}>{new Date(item.no_show_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} (PH)</Text>}</View>}

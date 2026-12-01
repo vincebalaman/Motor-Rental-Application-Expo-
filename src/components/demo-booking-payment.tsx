@@ -1,3 +1,4 @@
+import { listPracticeReceipts, subscribePracticePayments, type PracticeReceipt } from '@/services/practice-in-person';
 import { dailyPrice } from '@/components/catalog-card';
 import MainSafe from '@/components/mainsafe';
 import { MotorFormButton, motorFormStyles } from '@/components/motor-form';
@@ -23,6 +24,7 @@ export default function DemoBookingPayment({ booking, admin = false }: { booking
   const clock = useBookingClock();
   const service = useMemo(() => createDemoPaymentService(AsyncStorage), []);
   const [receipt, setReceipt] = useState<DemoReceipt | null>(null);
+  const [inPerson, setInPerson] = useState<PracticeReceipt[]>([]);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<DemoMethod>('gcash');
@@ -33,8 +35,8 @@ export default function DemoBookingPayment({ booking, admin = false }: { booking
   const load = useCallback(async () => {
     const version = ++revision.current;
     try {
-      const result = await service.load(booking);
-      if (active.current && version === revision.current) { setReceipt(result); setReady(true); setError(null); }
+      const [result, direct] = await Promise.all([service.load(booking), listPracticeReceipts(AsyncStorage, booking)]);
+      if (active.current && version === revision.current) { setReceipt(result); setInPerson(direct); setReady(true); setError(null); }
     } catch { if (active.current && version === revision.current) { setReady(false); setError('Could not load the demo result. Please try again.'); } }
   }, [booking, service]);
   const invalidate = useCallback(() => { revision.current++; }, []);
@@ -42,7 +44,8 @@ export default function DemoBookingPayment({ booking, admin = false }: { booking
     active.current = true;
     const timer = setTimeout(() => { if (!running.current) setBusy(false); void load(); }, 0);
     const listener = AppState.addEventListener('change', state => { if (state === 'active' && !running.current) void load(); });
-    return () => { active.current = false; invalidate(); clearTimeout(timer); listener.remove(); };
+    const unsubscribe = subscribePracticePayments(() => { if (active.current) void load(); });
+    return () => { unsubscribe(); active.current = false; invalidate(); clearTimeout(timer); listener.remove(); };
   }, [load, invalidate]));
   const run = async (outcome: DemoOutcome | 'reset') => {
     if (running.current || !ready) return;
@@ -55,20 +58,24 @@ export default function DemoBookingPayment({ booking, admin = false }: { booking
     finally { running.current = false; if (active.current) setBusy(false); }
   };
   const closed = ['cancelled', 'rejected', 'no_show'].includes(booking.status);
-  const success = receipt?.outcome === 'success';
+  const onlineSuccess = receipt?.outcome === 'success';
+  const paid = (onlineSuccess ? receipt.amount : 0) + inPerson.reduce((sum,row) => sum + row.amount, 0);
+  const success = paid >= booking.total_centavos;
   const total = booking.status === 'completed' ? booking.final_total_centavos ?? booking.total_centavos : booking.total_centavos;
   return <View style={motorFormStyles.panel}>
     <Text style={motorFormStyles.sectionTitle}>Payment</Text>
     {!ready && !error && <Text style={styles.copy}>Loading payment details…</Text>}
     {ready && <>
-      <Text style={styles.status}>{closed ? success ? 'Booking closed · practice payment recorded' : 'Booking closed' : booking.status === 'pending' ? 'Awaiting approval' : success ? 'Payment successful' : receipt?.outcome === 'failed' ? 'Payment declined' : receipt?.outcome === 'cancelled' ? 'Checkout cancelled' : 'Choose how to pay'}</Text>
+      <Text style={styles.status}>{closed ? success ? 'Booking closed · practice payment recorded' : 'Booking closed' : booking.status === 'pending' ? 'Awaiting approval' : success ? 'Payment recorded' : paid > 0 ? 'Partially paid' : receipt?.outcome === 'failed' ? 'Payment declined' : receipt?.outcome === 'cancelled' ? 'Checkout cancelled' : 'Choose how to pay'}</Text>
       <View style={styles.row}><Text style={styles.copy}>Base rental</Text><Text style={styles.amount}>{dailyPrice(booking.total_centavos / 100)}</Text></View>
-      {success && <>
-        <View style={styles.row}><Text style={styles.copy}>Amount paid</Text><Text style={styles.amount}>{dailyPrice(receipt.amount / 100)}</Text></View>
-        {!closed && <View style={styles.row}><Text style={styles.copy}>Remaining balance</Text><Text style={styles.amount}>{dailyPrice(Math.max(0, total - receipt.amount) / 100)}</Text></View>}
+      {paid > 0 && <>
+        <View style={styles.row}><Text style={styles.copy}>Amount paid</Text><Text style={styles.amount}>{dailyPrice(paid / 100)}</Text></View>
+        {!closed && <View style={styles.row}><Text style={styles.copy}>Remaining balance</Text><Text style={styles.amount}>{dailyPrice(Math.max(0, total - paid) / 100)}</Text></View>}
       </>}
       {receipt && <View style={styles.receipt}><Text style={styles.receiptTitle}>Checkout details · {methods.find(item => item.id === receipt.method)?.title}</Text><Text selectable style={styles.copy}>{receipt.reference}</Text><Text style={motorFormStyles.hint}>{new Date(receipt.recordedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} PHT · {receipt.outcome === 'success' ? 'Successful' : receipt.outcome === 'failed' ? 'Declined' : 'Cancelled'}</Text></View>}
-      {!admin && !success && demoCanPay(booking, clock) && <MotorFormButton title={receipt ? 'Try again' : 'Pay online'} busy={busy} onPress={() => { setError(null); setShowControls(false); setOpen(true); }} />}
+      {!admin && !success && inPerson.length === 0 && demoCanPay(booking, clock) && <MotorFormButton title={receipt ? 'Try again' : 'Pay online'} busy={busy} onPress={() => { setError(null); setShowControls(false); setOpen(true); }} />}
+      {inPerson.map(row => <View key={row.id} style={styles.receipt}><Text style={styles.receiptTitle}>{row.method === 'cash' ? 'Cash' : row.method === 'gcash' ? 'GCash paid directly' : 'Maya paid directly'} · {dailyPrice(row.amount / 100)}</Text>{!!row.reference && <Text selectable style={styles.copy}>Reference: {row.reference}</Text>}<Text style={motorFormStyles.hint}>Admin-recorded practice receipt · {new Date(row.recordedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} PHT</Text></View>)}
+      {inPerson.length > 0 && paid < total && <Text style={motorFormStyles.hint}>Settle the remaining balance directly with the rental shop.</Text>}
       {booking.status === 'pending' && <Text style={styles.copy}>The admin must approve this booking before you can try checkout.</Text>}
       {!admin && !closed && !success && <Text style={motorFormStyles.hint}>Cash on pickup is also available. A declined or cancelled checkout does not cancel your booking.</Text>}
     </>}

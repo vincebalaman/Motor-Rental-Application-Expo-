@@ -44,3 +44,26 @@ build even when no payment-mode variable is supplied; the previously downloaded
 APK will not acquire this mockup merely by restarting it. Before using the app for
 real transactions, explicitly configure provider mode and complete its deployment,
 merchant setup, refund policy and end-to-end acceptance tests.
+
+## Admin in-person payments
+
+Eligible admin booking cards (Approved, In use, Completed) now expose **Confirm
+in-person payment** directly, independently of pickup/return. Choose Cash, GCash
+paid directly or Maya paid directly; enter the received amount and an optional
+reference; review and confirm. The modal shows the remaining balance and receipts.
+Partial entries are allowed up to the balance. Finalized late charges are included
+for completed rentals. The admin ID and device timestamp are retained on each
+entry. Confirmation retries reuse the same request ID, and local writes serialize
+per booking so simultaneous entries cannot exceed its balance.
+
+These are **practice** entries in the current educational mode, stored locally
+under the booking/client identity. They do not call PayMongo, write real cash
+receipts to Supabase, or change a booking status. They are visible to a client/admin
+viewing that booking on the same device, including after reload, but do not sync to
+another phone. The payment view updates after a local receipt is saved. No new SQL
+migration or dependency is needed. Existing online mock success counts toward the
+practice balance; after a partial in-person entry, the remainder is settled at the
+shop rather than opening another full-base mock checkout. Resetting the online
+mock does not erase admin in-person receipts. For real cross-device receipt tracking,
+implement a separately protected shared ledger; the provider-mode base-cash RPC
+remains a distinct workflow.

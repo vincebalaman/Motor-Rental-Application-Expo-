@@ -46,3 +46,20 @@ npx expo export --platform android
 
 A successful JavaScript export verifies bundling, not native compilation. The APK is
 available only after the EAS build completes successfully.
+
+## App icon regeneration
+
+The launcher uses `assets/images/motorrent-app-icon.png` for Android, iOS and the
+shared icon setting. It is an opaque 1024×1024 PNG with one centered logo on cream.
+An earlier image conversion produced corrupted/repeated pixel channels; regenerate
+from the intact source instead of resizing that corrupted output. On macOS:
+
+```sh
+swift -module-cache-path /tmp/motorrent-swift-cache scripts/generate-app-icon.swift assets/images/motorrent-logo.png assets/images/motorrent-app-icon.png
+```
+
+The helper uses CoreGraphics/ImageIO to flatten transparency and encode RGB pixels
+correctly. Expo image generation was checked at launcher size too. Existing Expo
+sample assets are unused by the current icon configuration. An installed APK keeps
+its bundled launcher image until a new APK is built and installed; clearing Metro
+alone cannot change that installed icon.

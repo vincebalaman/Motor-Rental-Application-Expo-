@@ -1,6 +1,7 @@
+import './register-booking-imports.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDemoPaymentService, demoCanPay } from '../src/services/demo-payments.ts';
+const { createDemoPaymentService, demoCanPay } = await import('../src/services/demo-payments.ts');
 const now=Date.parse('2026-11-27T04:00:00Z');
 const booking={id:'booking-a',client_id:'client-a',status:'approved',total_centavos:150000,pickup_date:'2026-11-28',scheduled_pickup_at:'2026-11-28T04:00:00Z'};
 function fixture(){const values=new Map();const calls=[];const storage={getItem:async key=>values.get(key)??null,setItem:async(key,value)=>{calls.push(['save',key]);values.set(key,value);},removeItem:async key=>{calls.push(['remove',key]);values.delete(key);}};return{values,calls,service:createDemoPaymentService(storage,()=>now)};}

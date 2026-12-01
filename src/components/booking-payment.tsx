@@ -55,7 +55,7 @@ function ProviderBookingPayment({booking,admin=false}:{booking:Booking;admin?:bo
   <Text style={styles.sectionTitle}>Payment</Text>
   {!loaded&&!error&&<Text style={styles.hint}>Loading payment information…</Text>}
   {loaded&&<>
-   <Text style={styles.subtitle}>{summary.refundReview?'Payment received · refund review required':closed?'Booking closed':booking.status==='pending'?'Awaiting approval · no payment due yet':summary.basePaid?'Base rental paid':summary.active?'Online checkout pending':summary.testPaid?'Test payment successful · no money collected':'Base rental unpaid'}</Text>
+   <Text style={styles.subtitle}>{summary.refundReview?'Payment received · refund review required':closed?'Booking closed':booking.status==='pending'?'Awaiting approval · no payment due yet':summary.basePaid?'Base rental paid':summary.active?'Online checkout pending':summary.testPaid?'Payment successful · no money collected':'Base rental unpaid'}</Text>
    <Text style={styles.hint}>Paid: {dailyPrice(summary.paid/100)} · {summary.refundReview?'Contact the shop about the refund.':booking.status==='pending'?`Quoted base rental: ${dailyPrice(booking.total_centavos/100)}`:`Remaining balance: ${dailyPrice(summary.balance/100)}`}</Text>
    {rows.filter(p=>p.status==='paid').map(p=><Text key={p.id} style={styles.hint}>{p.livemode?'':'TEST · '}{p.provider==='cash'?'Cash received':'PayMongo verified'} · {dailyPrice(p.amount_centavos/100)}</Text>)}
    {!closed&&booking.status!=='pending'&&!summary.basePaid&&!summary.refundReview&&<Text style={styles.hint}>{summary.active?'Finish or close the existing checkout before paying cash.':'Cash on pickup is available. Online payment covers the full base rental after approval.'}</Text>}
