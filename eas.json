@@ -11,7 +11,8 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://adnwzweqzbdlunnpnlts.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_aELgJFztCQNgfa9w6o_tyQ_ZYkBMOsp"
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_aELgJFztCQNgfa9w6o_tyQ_ZYkBMOsp",
+        "EXPO_PUBLIC_PAYMENT_MODE": "demo"
       }
     },
     "production": {
